@@ -164,3 +164,19 @@ export async function getDictionary(): Promise<{ roles: string[]; systems: strin
 
   return result;
 }
+
+/** Display names only; do not send dictionary contact details to the reader. */
+export async function getFlowRoleLabels(): Promise<Record<string, string>> {
+  try {
+    const content = await fs.readFile(path.join(DICT_DIR, 'roles.yaml'), 'utf-8');
+    const roles: unknown = yaml.parse(content);
+    if (!roles || typeof roles !== 'object' || Array.isArray(roles)) return {};
+    return Object.fromEntries(
+      Object.entries(roles).flatMap(([id, role]) =>
+        role && typeof role.name === 'string' && role.name.trim() ? [[id, role.name]] : []
+      )
+    );
+  } catch {
+    return {};
+  }
+}
