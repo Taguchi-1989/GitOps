@@ -11,6 +11,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { FlowExportImport } from './FlowExportImport';
+import { FlowReader } from './FlowReader';
 import { FlowGridEditor } from './grid/FlowGridEditor';
 import { Flow, stringifyFlow } from '@/core/parser';
 import { HelpTooltip } from '@/components/ui/HelpTooltip';
@@ -57,6 +58,7 @@ interface FlowViewerProps {
   mermaidContent: string;
   yamlContent?: string;
   baseHash?: string;
+  roleLabels?: Record<string, string>;
   onBack?: () => void;
   onNodeClick?: (nodeId: string) => void;
   onCreateIssue?: (nodeId?: string) => void;
@@ -70,7 +72,7 @@ const layerLabels: Record<string, string> = {
   L2: 'L2 - システム手順',
 };
 
-type TabId = 'diagram' | 'data' | 'grid' | 'export-import';
+type TabId = 'reader' | 'diagram' | 'data' | 'grid' | 'export-import';
 
 /** 「詳細ツール」メニューに格納するタブ(初期表示のボタン数を抑える) */
 interface DetailTool {
@@ -135,6 +137,7 @@ export function FlowViewer({
   mermaidContent,
   yamlContent,
   baseHash,
+  roleLabels,
   onBack,
   onNodeClick,
   onCreateIssue,
@@ -147,7 +150,7 @@ export function FlowViewer({
   const nodeTerm = getNodeTerm(isTechMode);
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
-  const [selectedTab, setSelectedTab] = useState<TabId>('diagram');
+  const [selectedTab, setSelectedTab] = useState<TabId>('reader');
   const [isToolsMenuOpen, setIsToolsMenuOpen] = useState(false);
   const [editable, setEditable] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -201,7 +204,7 @@ export function FlowViewer({
   }, [baseHash, yamlContent, isTechMode, canWrite]);
 
   // 詳細モードを切ると「生データ」タブが消えるため、ダイアグラム表示に戻す
-  const activeTab: TabId = selectedTab === 'data' && !isTechMode ? 'diagram' : selectedTab;
+  const activeTab: TabId = selectedTab === 'data' && !isTechMode ? 'reader' : selectedTab;
   const activeDetailTool = detailTools.find(t => t.id === activeTab) ?? null;
 
   // 詳細ツールメニューの外側クリックで閉じる
@@ -402,17 +405,19 @@ export function FlowViewer({
           </button>
         )}
 
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{flow.title}</h1>
+              <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
+                {flow.title}
+              </h1>
               {editor.isDirty && (
                 <span className="flex-shrink-0 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">
                   未保存
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-4 mt-2 text-sm text-gray-600 dark:text-gray-400">
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600 dark:text-gray-400">
               {isTechMode && (
                 <span className="flex items-center gap-1.5">
                   <FileText className="w-4 h-4" />
@@ -435,37 +440,42 @@ export function FlowViewer({
 
           <div className="flex items-center gap-2">
             {/* 初期状態の主ボタン(1): 編集へ入る */}
-            {activeTab === 'diagram' && !editable && canWrite && (
-              <button
-                type="button"
-                onClick={handleToggleEditable}
-                className="
-                  flex items-center gap-2 px-4 py-2
-                  bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100
-                  rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors
+            {(activeTab === 'reader' || activeTab === 'diagram') &&
+              canWrite &&
+              (!editable || activeTab === 'reader') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    requestTabChange('diagram');
+                    if (!editable) handleToggleEditable();
+                  }}
+                  className="
+                  flex items-center gap-2 border border-gray-300 px-3 py-2 text-sm
+                  text-gray-800 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-700
                 "
-              >
-                <Pencil className="w-4 h-4" />
-                この図を編集
-              </button>
-            )}
+                >
+                  <Pencil className="w-4 h-4" />
+                  手順を編集
+                </button>
+              )}
 
             {/* 初期状態の主ボタン(2): 困りごとの報告(Issue作成) */}
             {onCreateIssue && canWrite && (
               <button
                 type="button"
-                onClick={() => handleCreateIssue(selectedNode || undefined)}
+                onClick={() =>
+                  handleCreateIssue(activeTab === 'diagram' ? selectedNode || undefined : undefined)
+                }
                 className="
-                  flex items-center gap-2 px-4 py-2
-                  bg-blue-600 text-white rounded-lg
-                  hover:bg-blue-700 transition-colors
+                  flex items-center gap-2 border border-gray-300 px-3 py-2 text-sm
+                  text-gray-800 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-700
                 "
               >
                 <AlertCircle className="w-4 h-4" />
                 <span>
                   困りごとを報告
-                  {selectedNode && (
-                    <span className="text-blue-200 text-xs block">{selectedNode} に対して</span>
+                  {activeTab === 'diagram' && selectedNode && (
+                    <span className="block text-xs text-gray-500">{selectedNode} に対して</span>
                   )}
                 </span>
               </button>
@@ -474,9 +484,18 @@ export function FlowViewer({
         </div>
 
         {/* Tabs */}
-        <div className="mt-4 flex gap-4 border-b border-gray-200 dark:border-gray-700 -mb-px">
+        <div className="mt-4 flex flex-wrap gap-x-2 border-b border-gray-200 dark:border-gray-700 -mb-px">
           <button
             type="button"
+            onClick={() => requestTabChange('reader')}
+            aria-pressed={activeTab === 'reader'}
+            className={`border-b-2 px-3 py-2 text-sm font-medium ${activeTab === 'reader' ? 'border-emerald-800 text-emerald-900 dark:border-emerald-400 dark:text-emerald-300' : 'border-transparent text-gray-600 dark:text-gray-400'}`}
+          >
+            手順
+          </button>
+          <button
+            type="button"
+            aria-pressed={activeTab === 'diagram'}
             onClick={() => requestTabChange('diagram')}
             className={`
               px-3 py-2 text-sm font-medium border-b-2 -mb-px transition-colors
@@ -488,7 +507,7 @@ export function FlowViewer({
             `}
           >
             <Eye className="w-4 h-4 inline mr-1" />
-            ダイアグラム
+            全体図
           </button>
           {/* 詳細ツール: グリッド / 入出力 / (詳細モードのみ)生データ をメニューに格納 */}
           {detailTools.length > 0 && (
@@ -614,21 +633,14 @@ export function FlowViewer({
       )}
 
       {/* Content */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Main Area */}
-        <div className="flex-1 p-4 overflow-auto bg-gray-50 dark:bg-gray-900">
-          {activeTab === 'diagram' ? (
+        <div className="min-w-0 flex-1 overflow-auto bg-gray-50 p-3 dark:bg-gray-900 sm:p-4">
+          {activeTab === 'reader' ? (
+            <FlowReader flow={flow} roleLabels={roleLabels} />
+          ) : activeTab === 'diagram' ? (
             <div className="h-full flex flex-col">
-              {/* 「次にすること」は常に1つだけ。閲覧中と編集中で内容を切り替える */}
-              {!canWrite ? (
-                <NextStepCard
-                  icon={Eye}
-                  title="この画面は見るだけです"
-                  description="あなたの権限は閲覧のみです。図の内容は確認できますが、編集や困りごとの報告はできません。必要な場合は管理者に権限の変更を依頼してください。"
-                  dismissKey="flow-detail-readonly"
-                  className="mb-3"
-                />
-              ) : editable ? (
+              {editable && (
                 <NextStepCard
                   icon={Save}
                   title={
@@ -639,15 +651,6 @@ export function FlowViewer({
                   description="申請するとこの内容が改善案になります。押すまで、みんなが見ているフローは変わりません。"
                   hint="「保存して反映を申請」ボタンは画面上部にあります"
                   dismissKey="flow-detail-edit"
-                  className="mb-3"
-                />
-              ) : (
-                <NextStepCard
-                  icon={AlertCircle}
-                  title="図を見て、困っていることがあれば「困りごとを報告」を押してください"
-                  description={`直したい${nodeTerm}をクリックしてから押すと、その場所に紐づいた改善カードになります。自分で図を直したいときは「この図を編集」です。`}
-                  hint="どちらのボタンも画面上部にあります"
-                  dismissKey="flow-detail-view"
                   className="mb-3"
                 />
               )}
@@ -735,7 +738,7 @@ export function FlowViewer({
         )}
 
         {/* Side Panel - View mode: read-only node details */}
-        {!editable && viewSelectedNodeData && (
+        {activeTab === 'diagram' && !editable && viewSelectedNodeData && (
           <div className="w-80 flex-shrink-0 border-l border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 overflow-y-auto">
             <div className="p-4">
               <div className="flex items-center justify-between mb-4">

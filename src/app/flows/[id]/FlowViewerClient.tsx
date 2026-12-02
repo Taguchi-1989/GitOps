@@ -44,6 +44,7 @@ interface FlowViewerClientProps {
   mermaidContent: string;
   yamlContent?: string;
   baseHash?: string;
+  roleLabels?: Record<string, string>;
 }
 
 export function FlowViewerClient({
@@ -51,6 +52,7 @@ export function FlowViewerClient({
   mermaidContent,
   yamlContent,
   baseHash,
+  roleLabels,
 }: FlowViewerClientProps) {
   const router = useRouter();
   const { isTechMode } = useDisplayMode();
@@ -141,6 +143,7 @@ export function FlowViewerClient({
         mermaidContent={mermaidContent}
         yamlContent={yamlContent}
         baseHash={baseHash}
+        roleLabels={roleLabels}
         onBack={handleBack}
         onNodeClick={handleNodeClick}
         onCreateIssue={handleCreateIssue}
