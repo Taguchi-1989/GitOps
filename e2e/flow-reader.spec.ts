@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
 
-test('reads the design-change handoff on mobile without opening the graph', async ({ page }) => {
+test('reads the design-change handoff on mobile as a returning reader', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  // Model a returning reader who has already dismissed the welcome guide.
+  await page.addInitScript(() => localStorage.setItem('flowops-welcome-dismissed', 'true'));
   await page.goto('/flows/design-change');
   const reader = page.getByRole('region', { name: '業務の手順' });
   await expect(reader).toBeVisible();
